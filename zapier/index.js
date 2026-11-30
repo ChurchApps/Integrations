@@ -35,9 +35,16 @@ const authentication = {
       throw new z.errors.Error("API URL must be a full URL starting with https:// (e.g. https://api.example.com), or left blank for hosted B1.", "InvalidApiUrl");
     }
     const res = await z.request(`${base(bundle)}/membership/webhooks/events`);
-    return { connected: true, eventCount: res.data.all ? res.data.all.length : 0 };
+    // Church name labels the connection. Self-hosted Apis without this route fall back to Zapier's auto-numbering.
+    let churchName = "";
+    try {
+      const church = await z.request(`${base(bundle)}/membership/churches/current`);
+      churchName = (church.data && church.data.name) || "";
+    } catch (e) { /* label is optional */ }
+    return { connected: true, eventCount: res.data.all ? res.data.all.length : 0, churchName };
   },
-  connectionLabel: (z, bundle) => `B1.church (${(bundle.authData.apiKey || "").split(".")[0]}…)`
+  // Zapier shows the app name itself, and no part of the key may appear here.
+  connectionLabel: (z, bundle) => (bundle.inputData && bundle.inputData.churchName) || ""
 };
 
 const SAMPLES = {

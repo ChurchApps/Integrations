@@ -361,3 +361,21 @@ test("find_group matches the exact name, ignoring case, and skips partial matche
   assert.deepEqual(await perform(z, { ...bundle, inputData: { name: "" } }), []);
   assert.equal(z.calls.length, 2);
 });
+
+test("the connection is labeled with the church name and never with the key", async () => {
+  const z = fakeZ([{ all: ["person.created"] }, { id: "c1", name: "Grace Church", subDomain: "grace" }]);
+  const out = await App.authentication.test(z, bundle);
+  assert.equal(z.calls[1].url, "https://api.churchapps.org/membership/churches/current");
+  assert.equal(out.churchName, "Grace Church");
+  const label = App.authentication.connectionLabel(z, { ...bundle, inputData: out });
+  assert.equal(label, "Grace Church");
+  assert.ok(!label.includes("cak_") && !label.includes("abcd1234") && !/B1/i.test(label));
+});
+
+test("an Api without the church route still connects, leaving the label for Zapier to number", async () => {
+  let n = 0;
+  const z = { request: async () => { if (n++ === 0) return { data: { all: [] } }; throw new Error("404"); } };
+  const out = await App.authentication.test(z, bundle);
+  assert.equal(out.connected, true);
+  assert.equal(App.authentication.connectionLabel(z, { ...bundle, inputData: out }), "");
+});
